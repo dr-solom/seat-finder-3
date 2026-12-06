@@ -139,7 +139,7 @@ function init(){
   else if(p.get('q')){q.value=p.get('q');q.dispatchEvent(new Event('input'))}
 }
 $('loading').classList.add('on');
-fetch('data.json?v=20261206a',{cache:'no-cache'}).then(function(r){return r.json()}).then(function(d){
+fetch('data.json?v=20261206b',{cache:'no-cache'}).then(function(r){return r.json()}).then(function(d){
   DATA=d;build();init();$('loading').classList.remove('on');
 }).catch(function(){$('loading').textContent='حصلت مشكلة في التحميل. حدّث الصفحة.'});
 })();
