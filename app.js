@@ -4,6 +4,8 @@ var $=function(id){return document.getElementById(id)};
 var DATA=null;
 var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 var AR='٠١٢٣٤٥٦٧٨٩';
+var UNK='مجهول';
+function isUnknown(s){return !s[0]||(s[3].length&&s[3][0][1]<0)}
 function ar(n){return String(n).replace(/\d/g,function(d){return AR[d]})}
 function norm(t){
   t=String(t||'');
@@ -59,33 +61,39 @@ function renderResults(list,q){
   var shown=list.slice(0,40);
   cnt.textContent=list.length===1?'نتيجة واحدة':(list.length>40?'أكتر من ٤٠ نتيجة، اكتب كلمة زيادة عشان تضيّق':ar(list.length)+' نتيجة، اختار اسمك');
   ul.innerHTML=shown.map(function(i){
-    var s=DATA.students[i],m=mainCommittee(s);
+    var s=DATA.students[i],unk=isUnknown(s),m=mainCommittee(s);
     var seats=s[3].filter(function(r){return String(r[1])===m}).map(function(r){return r[2]});
+    var meta='<span class="tag t-track">'+esc(DATA.tracks[s[4]-1])+'</span>'+(unk
+      ?'<span class="tag">جلوس '+UNK+'</span>'
+      :'<span class="tag">جلوس '+esc(s[0])+'</span><span class="tag t-comm">لجنة '+ar(m)+'</span><span class="tag t-seat">مقعد '+ar(seats[0])+'</span>');
     return '<li><button type="button" data-i="'+i+'"><span class="res-body"><span class="res-name">'+esc(s[1])+'</span>'+
-      '<span class="res-meta"><span class="tag t-track">'+esc(DATA.tracks[s[4]-1])+'</span><span class="tag">جلوس '+esc(s[0])+'</span><span class="tag t-comm">لجنة '+ar(m)+'</span>'+
-      '<span class="tag t-seat">مقعد '+ar(seats[0])+'</span></span></span>'+
+      '<span class="res-meta">'+meta+'</span></span>'+
       '<svg class="res-arrow" viewBox="0 0 24 24"><polyline points="15 6 9 12 15 18"></polyline></svg></button></li>';
   }).join('');
 }
 function showStudent(i,push){
   var s=DATA.students[i];
   $('screen-search').hidden=true;$('screen-student').hidden=false;
-  $('st-name').textContent=s[1];$('bar-name').textContent=s[1];$('st-num').textContent=s[0];$('st-track').textContent=DATA.tracks[s[4]-1];
+  var unk=isUnknown(s);
+  $('st-name').textContent=s[1];$('bar-name').textContent=s[1];$('st-num').textContent=unk?UNK:s[0];$('st-track').textContent=DATA.tracks[s[4]-1];
   var comms={},halls={};
   s[3].forEach(function(r){comms[r[1]]=1;halls[DATA.halls[r[3]]]=1});
   var chips='<span class="chip c-green">'+esc(DATA.tracks[s[4]-1])+'</span><span class="chip c-green">'+ar(s[3].length)+' امتحانات</span>';
-  Object.keys(comms).forEach(function(c){chips+='<span class="chip">لجنة '+ar(c)+'</span>'});
-  Object.keys(halls).forEach(function(h){chips+='<span class="chip">'+esc(h)+'</span>'});
+  if(!unk){
+    Object.keys(comms).forEach(function(c){chips+='<span class="chip">لجنة '+ar(c)+'</span>'});
+    Object.keys(halls).forEach(function(h){chips+='<span class="chip">'+esc(h)+'</span>'});
+  }
   $('st-chips').innerHTML=chips;
   var rows=s[3];
   $('summary-body').innerHTML=rows.map(function(r){
     var e=DATA.exams[r[0]];
     return '<tr><td class="c-date">'+shortDate(e[0])+'<small>'+dayName(e[0])+'</small><small class="c-time">'+timeLabel(e[3])+'</small></td>'+
       '<td class="c-sub">'+esc(e[2])+'<small>'+esc(e[1])+'</small></td>'+
-      '<td class="c-num">'+ar(r[1])+'</td><td class="c-hall">'+esc(DATA.halls[r[3]])+'</td>'+
-      '<td class="c-num c-seat"><span>'+ar(r[2])+'</span></td></tr>';
+      '<td class="c-num">'+(unk?UNK:ar(r[1]))+'</td><td class="c-hall">'+(unk?UNK:esc(DATA.halls[r[3]]))+'</td>'+
+      '<td class="c-num c-seat"><span>'+(unk?UNK:ar(r[2]))+'</span></td></tr>';
   }).join('');
-  $('exams').innerHTML=rows.map(function(r,k){
+  $('roster-card').hidden=unk;
+  $('exams').innerHTML=unk?'':rows.map(function(r,k){
     var e=DATA.exams[r[0]];
     var roster=(DATA.rosters[r[0]]||{})[r[1]]||[];
     var body=roster.map(function(x){
@@ -108,7 +116,8 @@ function backToSearch(){$('screen-student').hidden=true;$('screen-search').hidde
 function copyText(){
   var s=DATA.students[+$('screen-student').dataset.i];
   var lines=[s[1],DATA.tracks[s[4]-1]+' · رقم الجلوس: '+s[0],''];
-  s[3].forEach(function(r){var e=DATA.exams[r[0]];lines.push(dayName(e[0])+' '+e[0].slice(0,5)+' '+timeLabel(e[3])+' '+e[2]+': لجنة '+r[1]+'، '+DATA.halls[r[3]]+'، مقعد '+r[2])});
+  var unk=isUnknown(s);
+  s[3].forEach(function(r){var e=DATA.exams[r[0]];lines.push(dayName(e[0])+' '+e[0].slice(0,5)+' '+timeLabel(e[3])+' '+e[2]+(unk?': لجنة مجهول، المكان مجهول، مقعد مجهول':': لجنة '+r[1]+'، '+DATA.halls[r[3]]+'، مقعد '+r[2]))});
   lines.push('','(الجيران بالرقم، مش خريطة قاعة)');
   var t=lines.join('\n');
   function ok(){$('copy-msg').textContent='اتنسخ'}
@@ -139,7 +148,7 @@ function init(){
   else if(p.get('q')){q.value=p.get('q');q.dispatchEvent(new Event('input'))}
 }
 $('loading').classList.add('on');
-fetch('data.json?v=20261206b',{cache:'no-cache'}).then(function(r){return r.json()}).then(function(d){
+fetch('data.json?v=20261206c',{cache:'no-cache'}).then(function(r){return r.json()}).then(function(d){
   DATA=d;build();init();$('loading').classList.remove('on');
 }).catch(function(){$('loading').textContent='حصلت مشكلة في التحميل. حدّث الصفحة.'});
 })();
